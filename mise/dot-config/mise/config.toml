@@ -21,5 +21,4 @@ yazi = "latest" # terminal file manager
 direnv = "latest"
 make = "latest"
 cmake = "latest"
-atuin = "latest"
 aspire = "latest"

@@ -1,6 +1,6 @@
 -- Hyprland default apps
 
-local TERMINAL     = "foot"
+local TERMINAL     = "ghostty"
 local FILE_MANAGER = "thunar"
 local BROWSER      = "brave-browser"
 local EDITOR       = "hx"

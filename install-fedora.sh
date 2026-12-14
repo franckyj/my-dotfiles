@@ -6,7 +6,7 @@
 # https://codeberg.org/justaguylinux/oxwm-setup/src/branch/main/install.sh
 #
 
-set -euo pipefail
+set -Eeuo pipefail
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -16,6 +16,9 @@ set -euo pipefail
 readonly FEDORA_VERSION="44"
 readonly DOTFILES_DIR="$HOME/dev/github/franckyj/my-dotfiles"
 readonly LOG_FILE="$HOME/fedora-install.log"
+
+# Log everything to a file as well
+exec > >(tee -a "$LOG_FILE") 2>&1
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -42,7 +45,12 @@ warn() {
     echo -e "${YELLOW}WARNING: $*${NC}" >&2
 }
 
+# Tracks the last announced step for the ERR trap below
+CURRENT_STEP=""
+trap 'die "step failed: ${CURRENT_STEP:-startup} (line $LINENO)"' ERR
+
 msg() {
+    CURRENT_STEP="$*"
     echo -e "${CYAN}$*${NC}"
 }
 
@@ -248,9 +256,9 @@ install_multimedia() {
 
     install_packages "${packages[@]}"
 
-    sudo dnf4 group install -y multimedia --allowerasing
+    sudo dnf group install -y multimedia --allowerasing
 
-    sudo dnf4 update @multimedia \
+    sudo dnf update @multimedia \
         --setopt="install_weak_deps=False" \
         --exclude=PackageKit-gstreamer-plugin
 
@@ -379,7 +387,6 @@ install_development_tools() {
         gcc
         gcc-c++
         openblas-devel
-        alsa-sof-firmware # put somewhere else
     )
 
     install_packages "${packages[@]}"
@@ -431,11 +438,14 @@ install_dotnetup() {
 # Applications
 # ─────────────────────────────────────────────────────────────────────────────
 
-install_foot() {
-    msg "installing Foot terminal"
+install_ghostty() {
+    msg "installing Ghostty terminal"
+
+    # https://ghostty.org/docs/install/binary#fedora
+    enable_coprs "scottames/ghostty"
 
     local packages=(
-        foot                               # Lightweight Wayland terminal emulator
+        ghostty                            # GPU-accelerated terminal emulator
     )
 
     install_packages "${packages[@]}"
@@ -507,7 +517,7 @@ enable_terra_repo() {
 
 
 install_noctalia() {
-:    msg "installing Noctalia"
+    msg "installing Noctalia"
 
     local packages=(
         noctalia-git                       # Wayland desktop shell
@@ -548,6 +558,10 @@ install_noctalia_greeter() {
 
 install_pi_coding_agent_config() {
     msg "installing pi-local-models extension"
+
+    if ! command -v pi >/dev/null 2>&1; then
+        die "pi is not installed or not in PATH; install it first (e.g. via mise) and re-run"
+    fi
 
     pi install npm:pi-local-models
 
@@ -655,22 +669,11 @@ checkout_dotfiles() {
 }
 
 
-make_scripts_executable() {
-    msg "making dotfiles scripts executable"
-
-    if [[ -d "$DOTFILES_DIR/scripts" ]]; then
-        find "$DOTFILES_DIR/scripts" \
-            -type f \
-            -exec chmod +x {} \;
-    fi
-}
-
-
 install_dotfiles() {
     msg "creating dotfile symlinks with Stow"
 
     local stow_packages=(
-        foot                              # Foot terminal configuration
+        ghostty                           # Ghostty terminal configuration
         git                               # Git configuration
         helix                             # Helix editor configuration
         herdr                             # Herdr configuration
@@ -756,16 +759,16 @@ enable_graphical_login() {
 
 
 install_wifi_firmware() {
-    msg "Installing the missing WiFi firmware"
+    msg "installing the missing WiFi firmware"
 
-    sudo dnf in iwlwifi-mvm-firmware
+    install_packages iwlwifi-mvm-firmware
 }
 
 
 install_sound_firmware() {
-    msg "Installing the missing sound firmware"
+    msg "installing the missing sound firmware"
 
-    sudo dnf in alsa-sof-firmware
+    install_packages alsa-sof-firmware
 }
 
 
@@ -779,6 +782,7 @@ main() {
     msg "──────────────────────────────────────────"
 
     check_environment
+    checkout_dotfiles
 
     configure_dnf
     update_system
@@ -803,7 +807,7 @@ main() {
     # install_llama_cpp_deps
     install_development_tools
 
-    install_foot
+    install_ghostty
     install_thunar
     install_docker_engine
     install_brave
@@ -811,8 +815,6 @@ main() {
     install_noctalia
     install_noctalia_greeter
 
-    checkout_dotfiles
-    make_scripts_executable
     install_dotfiles
 
     install_development_runtimes
@@ -834,7 +836,6 @@ main() {
     install_sound_firmware
 
     success "──────────────────────────────────────────"
-    success " Installation completed successfully!"
     success " Installation completed successfully!"
     success "──────────────────────────────────────────"
 

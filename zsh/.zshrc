@@ -105,9 +105,6 @@ fcd() { cd "$(find . -type d -not -path '*/.*' | fzf)" && l; }
 f() { echo "$(find . -type f -not -path '*/.*' | fzf)" | pbcopy }
 fv() { nvim "$(find . -type f -not -path '*/.*' | fzf)" }
 
-# atuin
-export ATUIN_CONFIG_DIR="/home/zibbble/.config/atuin"
-
 export XDG_CONFIG_HOME="/home/zibbble/.config"
 
 gsettings set org.gnome.desktop.interface gtk-theme 'adw-gtk3'
@@ -115,7 +112,6 @@ xdg-mime default thunar.desktop inode/directory
 
 eval "$(mise activate zsh)"
 eval "$(zoxide init zsh)"
-eval "$(atuin init zsh)"
 eval "$(direnv hook zsh)"
 
 # Added by LM Studio CLI tool (lms)
