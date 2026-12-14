@@ -587,6 +587,80 @@ install_zed_editor() {
 }
 
 
+install_learnharness() {
+    msg "installing LearnHarness"
+
+    # The project ships only an AppImage and a .deb for Linux; use the
+    # AppImage. Mounting it requires the FUSE 2 userspace. 'fuse' provides
+    # the mount helper; the libfuse.so.2 runtime the AppImage dlopen()s
+    # lives in 'fuse-libs' on recent Fedora releases.
+    install_packages fuse fuse-libs
+
+    local app_dir="$HOME/.local/opt/learnharness"
+    local app_path="$app_dir/LearnHarness.AppImage"
+
+    # Release asset names embed the version, so resolve the latest release
+    # from the electron-updater manifest, which lives at a stable URL.
+    local manifest version asset
+    manifest="$(curl -fsSL https://github.com/amosblomqvist/learnharness/releases/latest/download/latest-linux.yml)"
+    version="$(sed -n 's/^version: //p' <<<"$manifest")"
+    asset="$(sed -n 's#^  - url: \(LearnHarness-.*\.AppImage\)$#\1#p' <<<"$manifest")"
+
+    if [[ -z "$version" || -z "$asset" ]]; then
+        die "could not resolve the latest LearnHarness AppImage"
+    fi
+
+    mkdir -p "$app_dir"
+
+    if [[ -x "$app_path" ]]; then
+        msg "LearnHarness is already installed; in-app updates will keep it current"
+    else
+        msg "downloading LearnHarness $version"
+
+        curl -fL --retry 3 -o "$app_path" \
+            "https://github.com/amosblomqvist/learnharness/releases/download/v${version}/${asset}"
+
+        chmod +x "$app_path"
+    fi
+
+    # Extract the icon from the AppImage so desktop entries and launchers
+    # can show it. Extraction does not require FUSE.
+    local extract_dir="$app_dir/.extract"
+    rm -rf "$extract_dir"
+    mkdir -p "$extract_dir"
+    (cd "$extract_dir" && "$app_path" --appimage-extract >/dev/null)
+
+    local icon_src
+    icon_src="$(find "$extract_dir/squashfs-root/usr/share/icons" -name '*.png' 2>/dev/null | sort | tail -n1)"
+
+    if [[ -n "$icon_src" ]]; then
+        local icon_path="$HOME/.local/share/icons/hicolor/512x512/apps/learnharness.png"
+        mkdir -p "$(dirname "$icon_path")"
+        install -D -m 0644 "$icon_src" "$icon_path"
+    else
+        warn "no icon found inside the LearnHarness AppImage; the desktop entry will use a generic icon"
+    fi
+
+    rm -rf "$extract_dir"
+
+    # Desktop entry so launchers (wofi, rofi, etc.) can find the app
+    mkdir -p "$HOME/.local/share/applications"
+    cat > "$HOME/.local/share/applications/learnharness.desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=LearnHarness
+Comment=An agent harness for learning
+Exec=$app_path
+Icon=learnharness
+Terminal=false
+Categories=Education;
+StartupWMClass=LearnHarness
+EOF
+
+    update-desktop-database "$HOME/.local/share/applications" 2>/dev/null || true
+}
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 # Fonts
 # ─────────────────────────────────────────────────────────────────────────────
@@ -825,6 +899,7 @@ main() {
 
     install_pi_coding_agent_config
     install_zed_editor
+    install_learnharness
 
     install_wallpapers
     install_cursor_themes
